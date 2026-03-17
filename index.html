@@ -90,16 +90,14 @@
             border-color: rgba(255, 255, 255, 0.2);
         }
 
-        /* Typography */
-        h1 {
-            font-size: 6rem;
-            font-weight: 900;
-            letter-spacing: -2px;
-            background: linear-gradient(to right, #ffffff, #a1a1aa);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        #textCanvas {
+            max-width: 100%;
+            height: auto;
             margin-bottom: 1rem;
-            text-transform: uppercase;
+            cursor: pointer;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
         }
 
         .subtitle {
@@ -144,9 +142,9 @@
             .card {
                 padding: 3rem 2rem;
                 width: 90%;
-            }
-            h1 {
-                font-size: 3.5rem;
+        }
+            #textCanvas {
+                width: 100%;
             }
             .subtitle {
                 font-size: 0.9rem;
@@ -160,7 +158,7 @@
     <div class="glow" id="glow"></div>
 
     <main class="card" id="mainCard">
-        <h1 class="reveal-text">HELLO WORLD</h1>
+        <canvas id="textCanvas" width="800" height="180" title="Click to interact!"></canvas>
         <p class="subtitle">Experience the future of web design</p>
         <div class="line"></div>
     </main>
@@ -195,6 +193,135 @@
 
         card.addEventListener('mouseleave', () => {
             card.style.transform = `perspective(1000px) scale(1) rotateX(0deg) rotateY(0deg) translateY(0)`;
+        });
+
+        // Particle Text System
+        const canvas = document.getElementById('textCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        
+        let particlesArray = [];
+        let mouseCanvas = {
+            x: null,
+            y: null,
+            radius: 150
+        };
+
+        // When user clicks on the canvas, scatter particles
+        canvas.addEventListener('click', function(event) {
+            // Map screen coordinates to internal canvas resolution
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            mouseCanvas.x = (event.clientX - rect.left) * scaleX;
+            mouseCanvas.y = (event.clientY - rect.top) * scaleY;
+            
+            // Apply scatter force
+            for (let i = 0; i < particlesArray.length; i++) {
+                let dx = particlesArray[i].x - mouseCanvas.x;
+                let dy = particlesArray[i].y - mouseCanvas.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance < mouseCanvas.radius) {
+                    let forceDirectionX = dx / distance;
+                    let forceDirectionY = dy / distance;
+                    // Strong push outwards
+                    let force = (mouseCanvas.radius - distance) / mouseCanvas.radius;
+                    let directionX = forceDirectionX * force * 50; 
+                    let directionY = forceDirectionY * force * 50;
+                    particlesArray[i].vx -= directionX;
+                    particlesArray[i].vy -= directionY;
+                } else {
+                    // Small random wiggle for far particles to add impact feel
+                    if (Math.random() > 0.7) {
+                        particlesArray[i].vx += (Math.random() - 0.5) * 8;
+                        particlesArray[i].vy += (Math.random() - 0.5) * 8;
+                    }
+                }
+            }
+        });
+
+        class Particle {
+            constructor(x, y) {
+                // Spawn particles slightly randomized instead of perfect grid
+                this.x = x + Math.random() * 40 - 20; 
+                this.y = y + Math.random() * 40 - 20;
+                this.baseX = x;
+                this.baseY = y;
+                // Varying sizes
+                this.size = Math.random() * 2.5 + 1;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                
+                // Color palette matching the theme
+                const colors = ['#ffffff', '#6366f1', '#a855f7', '#ec4899', '#a1a1aa'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                let dx = this.baseX - this.x;
+                let dy = this.baseY - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Attraction back to base position
+                let force = distance * 0.05; 
+                if (force > 8) force = 8; // Cap the max return force
+                
+                this.vx += (dx / distance) * force || 0;
+                this.vy += (dy / distance) * force || 0;
+                
+                // Friction
+                this.vx *= 0.82;
+                this.vy *= 0.82;
+            }
+        }
+
+        function initParticles() {
+            particlesArray = [];
+            
+            ctx.fillStyle = 'white';
+            ctx.font = '900 120px Outfit, sans-serif'; 
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('HELLO WORLD', canvas.width / 2, canvas.height / 2);
+            
+            const textCoordinates = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const sampleRate = 6; // Lower = more particles
+            
+            for (let y = 0, y2 = textCoordinates.height; y < y2; y += sampleRate) {
+                for (let x = 0, x2 = textCoordinates.width; x < x2; x += sampleRate) {
+                    const alpha = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 3];
+                    if (alpha > 128) {
+                        particlesArray.push(new Particle(x, y));
+                    }
+                }
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particlesArray.length; i++) {
+                particlesArray[i].draw();
+                particlesArray[i].update();
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        document.fonts.ready.then(() => {
+            initParticles();
+            animateParticles();
         });
     </script>
 </body>
