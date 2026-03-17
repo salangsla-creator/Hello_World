@@ -242,7 +242,7 @@
     <div class="glow" id="glow"></div>
 
     <main class="card" id="mainCard">
-        <canvas id="textCanvas" width="800" height="180" title="Click to interact!"></canvas>
+        <canvas id="textCanvas" width="1000" height="200" title="Hover to interact!"></canvas>
         <p class="subtitle">Experience the future of web design</p>
         <div class="line"></div>
     </main>
@@ -302,11 +302,11 @@
         let mouseCanvas = {
             x: null,
             y: null,
-            radius: 150
+            radius: 80
         };
 
-        // When user clicks on the canvas, scatter particles
-        canvas.addEventListener('click', function(event) {
+        // Track mouse position for hover effect
+        canvas.addEventListener('mousemove', function(event) {
             // Map screen coordinates to internal canvas resolution
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
@@ -314,29 +314,12 @@
 
             mouseCanvas.x = (event.clientX - rect.left) * scaleX;
             mouseCanvas.y = (event.clientY - rect.top) * scaleY;
-            
-            // Apply scatter force
-            for (let i = 0; i < particlesArray.length; i++) {
-                let dx = particlesArray[i].x - mouseCanvas.x;
-                let dy = particlesArray[i].y - mouseCanvas.y;
-                let distance = Math.sqrt(dx * dx + dy * dy);
-                if (distance < mouseCanvas.radius) {
-                    let forceDirectionX = dx / distance;
-                    let forceDirectionY = dy / distance;
-                    // Strong push outwards
-                    let force = (mouseCanvas.radius - distance) / mouseCanvas.radius;
-                    let directionX = forceDirectionX * force * 50; 
-                    let directionY = forceDirectionY * force * 50;
-                    particlesArray[i].vx -= directionX;
-                    particlesArray[i].vy -= directionY;
-                } else {
-                    // Small random wiggle for far particles to add impact feel
-                    if (Math.random() > 0.7) {
-                        particlesArray[i].vx += (Math.random() - 0.5) * 8;
-                        particlesArray[i].vy += (Math.random() - 0.5) * 8;
-                    }
-                }
-            }
+        });
+
+        // Reset mouse position when leaving canvas
+        canvas.addEventListener('mouseleave', function() {
+            mouseCanvas.x = null;
+            mouseCanvas.y = null;
         });
 
         class Particle {
@@ -368,6 +351,22 @@
                 this.x += this.vx;
                 this.y += this.vy;
                 
+                // Repel from mouse
+                if (mouseCanvas.x != null) {
+                    let dxMouse = this.x - mouseCanvas.x;
+                    let dyMouse = this.y - mouseCanvas.y;
+                    let distanceMouse = Math.sqrt(dxMouse * dxMouse + dyMouse * dyMouse);
+                    
+                    if (distanceMouse < mouseCanvas.radius) {
+                        let forceDirectionX = dxMouse / distanceMouse;
+                        let forceDirectionY = dyMouse / distanceMouse;
+                        // Strong push near center, softer on edge
+                        let force = (mouseCanvas.radius - distanceMouse) / mouseCanvas.radius; 
+                        this.vx += forceDirectionX * force * 4;
+                        this.vy += forceDirectionY * force * 4;
+                    }
+                }
+                
                 let dx = this.baseX - this.x;
                 let dy = this.baseY - this.y;
                 let distance = Math.sqrt(dx * dx + dy * dy);
@@ -389,7 +388,7 @@
             particlesArray = [];
             
             ctx.fillStyle = 'white';
-            ctx.font = '900 120px Outfit, sans-serif'; 
+            ctx.font = '900 110px Outfit, sans-serif'; 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('HELLO WORLD', canvas.width / 2, canvas.height / 2);
